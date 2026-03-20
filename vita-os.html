@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VITA OS — Execution Layer v1.0</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0a0f;
+      color: #e2e8f0;
+      font-family: 'Courier New', monospace;
+      min-height: 100vh;
+    }
+
+    /* HEADER */
+    #header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 13px 22px;
+      background: #0d0d15;
+      border-bottom: 1px solid #1e293b;
+    }
+    #logo {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: linear-gradient(135deg, #818cf8, #4ade80);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; color: #000;
+      flex-shrink: 0;
+    }
+    #header h1 { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; }
+    #header p  { font-size: 9px; color: #475569; letter-spacing: 0.07em; }
+    .header-btn {
+      font-size: 9px; padding: 2px 9px; border-radius: 3px;
+      cursor: pointer; border: 1px solid #334155;
+      background: transparent; color: #64748b;
+      font-family: inherit; letter-spacing: 0.06em;
+    }
+    #rls-btn { border-color: #7f1d1d; color: #f87171; margin-left: 4px; }
+
+    /* RLS PANEL */
+    #rls-panel {
+      display: none;
+      background: #0f0808;
+      border-bottom: 1px solid #7f1d1d;
+      padding: 14px 22px;
+    }
+    #rls-panel h3 { font-size: 9px; color: #f87171; letter-spacing: 0.1em; margin-bottom: 10px; }
+    .rls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .rls-grid h4 { font-size: 8px; color: #991b1b; margin-bottom: 6px; }
+    .rls-grid pre {
+      font-size: 10px; line-height: 1.8; color: #fca5a5;
+      background: #1a0a0a; padding: 10px 12px;
+      border-radius: 4px; border: 1px solid #7f1d1d;
+      white-space: pre-wrap; font-family: 'Courier New', monospace;
+    }
+    #rls-panel p { font-size: 8px; color: #7f1d1d; margin-top: 10px; }
+
+    /* LAYOUT */
+    #layout {
+      display: grid;
+      grid-template-columns: 272px 1fr;
+      min-height: calc(100vh - 57px);
+    }
+
+    /* LEFT */
+    #left {
+      border-right: 1px solid #1e293b;
+      padding: 18px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .section-title {
+      font-size: 9px; color: #475569;
+      letter-spacing: 0.1em; margin-bottom: 10px;
+    }
+    label.field-label {
+      font-size: 9px; color: #64748b;
+      display: block; margin-bottom: 3px;
+    }
+    input[type=text], input[type=password] {
+      width: 100%; background: #111827;
+      border: 1px solid #1e293b; border-radius: 4px;
+      padding: 6px 8px; color: #94a3b8;
+      font-size: 10px; font-family: inherit;
+      margin-bottom: 8px;
+    }
+    input:focus { outline: 1px solid #818cf8; border-color: #818cf8; }
+
+    .flow-card {
+      margin-bottom: 8px; padding: 9px 10px;
+      background: #0d0d15; border: 1px solid #1e293b;
+      border-radius: 5px;
+    }
+    .flow-agent { font-size: 9px; font-weight: 700; margin-bottom: 6px; }
+    .flow-steps { display: flex; align-items: center; gap: 5px; }
+    .step-box {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .step-label {
+      font-size: 8px; padding: 2px 7px; border-radius: 3px;
+    }
+    .step-num { font-size: 7px; color: #334155; }
+    .arrow { color: #4ade80; font-size: 10px; }
+    .flow-note { font-size: 8px; color: #334155; margin-top: 5px; }
+
+    .principle-box {
+      padding: 8px 10px; background: #080810;
+      border: 1px solid #1e293b; border-radius: 4px;
+      font-size: 8px; color: #475569; line-height: 2;
+    }
+    .principle-box .title { color: #38bdf8; margin-bottom: 2px; }
+    .principle-box .warn  { color: #f87171; }
+
+    .intent-row { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 4px; }
+    .intent-badge {
+      font-size: 8px; padding: 1px 6px; border-radius: 3px;
+      min-width: 52px; text-align: center; flex-shrink: 0; margin-top: 1px;
+    }
+    .intent-kws { font-size: 8px; color: #475569; line-height: 1.7; }
+
+    /* RIGHT */
+    #right {
+      padding: 18px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    #controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    #run-btn {
+      background: #4ade80; color: #000;
+      border: none; border-radius: 6px;
+      padding: 8px 18px; font-size: 11px;
+      font-family: inherit; font-weight: 700;
+      cursor: pointer; letter-spacing: 0.06em;
+    }
+    #run-btn:disabled { background: #1e293b; color: #475569; cursor: not-allowed; }
+    #input-wrap { flex: 1; display: flex; gap: 6px; }
+    #custom-input {
+      flex: 1; background: #111827; border: 1px solid #1e293b;
+      border-radius: 4px; padding: 7px 10px; color: #94a3b8;
+      font-size: 11px; font-family: inherit;
+    }
+    #send-btn {
+      background: #1e293b; color: #818cf8;
+      border: 1px solid #312e81; border-radius: 4px;
+      padding: 7px 14px; font-size: 11px;
+      font-family: inherit; cursor: pointer;
+    }
+    #clear-btn {
+      background: transparent; color: #475569;
+      border: 1px solid #1e293b; border-radius: 4px;
+      padding: 7px 10px; font-size: 11px;
+      font-family: inherit; cursor: pointer;
+      display: none;
+    }
+
+    /* STATS */
+    #stats {
+      display: none;
+      gap: 20px; padding: 10px 16px;
+      background: #0d0d15; border: 1px solid #1e293b;
+      border-radius: 6px;
+    }
+    .stat { text-align: center; min-width: 60px; }
+    .stat-value { font-size: 20px; font-weight: 700; line-height: 1; }
+    .stat-label { font-size: 8px; color: #475569; letter-spacing: 0.07em; margin-top: 2px; }
+
+    /* SHADOW MODE */
+    #shadow-bar {
+      display: none;
+      align-items: center; gap: 10px;
+      padding: 8px 14px;
+      background: #0a0a14;
+      border: 1px solid #1e1e3f;
+      border-left: 3px solid #6366f1;
+      border-radius: 6px;
+      font-size: 9px;
+    }
+    #shadow-toggle {
+      position: relative; width: 36px; height: 20px; flex-shrink: 0;
+    }
+    #shadow-toggle input { opacity: 0; width: 0; height: 0; }
+    #shadow-slider {
+      position: absolute; cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: #1e293b; border-radius: 20px;
+      transition: 0.2s;
+    }
+    #shadow-slider:before {
+      content: ""; position: absolute;
+      width: 14px; height: 14px; left: 3px; bottom: 3px;
+      background: #475569; border-radius: 50%; transition: 0.2s;
+    }
+    #shadow-toggle input:checked + #shadow-slider { background: #312e81; }
+    #shadow-toggle input:checked + #shadow-slider:before {
+      transform: translateX(16px); background: #818cf8;
+    }
+    #shadow-label { color: #6366f1; letter-spacing: 0.08em; font-weight: 700; }
+    #shadow-desc  { color: #334155; flex: 1; }
+    #shadow-count {
+      background: #1e1e3f; color: #818cf8;
+      border: 1px solid #312e81; border-radius: 3px;
+      padding: 1px 8px; font-size: 10px; font-weight: 700;
+    }
+    #shadow-log {
+      display: none; flex-direction: column; gap: 4px;
+      max-height: 200px; overflow-y: auto;
+      padding: 10px 14px;
+      background: #08080f;
+      border: 1px solid #1e1e3f;
+      border-left: 3px solid #6366f1;
+      border-radius: 6px;
+    }
+    .shadow-entry {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 9px; color: #334155;
+      padding: 3px 0; border-bottom: 1px solid #0f0f1e;
+    }
+    .shadow-entry .s-time { color: #1e293b; flex-shrink: 0; }
+    .shadow-entry .s-intent {
+      font-size: 8px; padding: 1px 5px; border-radius: 2px; flex-shrink: 0;
+    }
+    .shadow-entry .s-input { color: #475569; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shadow-entry .s-tables { color: #1e293b; font-size: 8px; flex-shrink: 0; }
+    .shadow-entry.s-ok .s-tables { color: #166534; }
+    .shadow-entry.s-err .s-input { color: #7f1d1d; }
+
+    /* RESULTS */
+    #results { display: flex; flex-direction: column; gap: 10px; }
+    #empty-msg {
+      color: #1e293b; font-size: 12px;
+      letter-spacing: 0.1em; text-align: center;
+      padding: 60px 0;
+    }
+    .result-card {
+      border: 1px solid #1e293b; border-radius: 6px;
+      padding: 11px 14px; background: #0d0d15;
+    }
+    .result-card.error { background: #0f0808; border-color: #7f1d1d; }
+    .card-header {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .card-num   { font-size: 9px; color: #334155; }
+    .badge {
+      font-size: 9px; padding: 1px 7px; border-radius: 3px;
+    }
+    .badge-agent { background: #1e293b; color: #94a3b8; }
+    .card-input { font-size: 11px; color: #64748b; flex: 1; }
+    .card-response {
+      font-size: 11px; color: #c7d2fe; line-height: 1.6;
+      padding: 7px 10px; background: #111827;
+      border-radius: 4px; margin-bottom: 8px;
+    }
+    .card-error {
+      font-size: 10px; color: #f87171; padding: 4px 0;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .db-log { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .log-item { display: flex; align-items: center; gap: 5px; }
+    .log-badge {
+      font-size: 9px; padding: 2px 8px; border-radius: 3px;
+    }
+    .log-arrow { color: #4ade80; font-size: 9px; font-weight: 700; }
+    #loading {
+      display: none;
+      padding: 10px 14px; border: 1px dashed #1e293b;
+      border-radius: 6px; font-size: 10px; color: #38bdf8;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #0a0a0f; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header">
+  <div id="logo">V</div>
+  <div>
+    <h1>VITA OS</h1>
+    <p>EXECUTION LAYER v1.0 · VitaCore v2.2</p>
+  </div>
+  <button class="header-btn" onclick="toggleRls()">⚠ RLS 해제 SQL</button>
+  <div id="status-bar" style="margin-left:auto; display:flex; gap:6px;"></div>
+</div>
+
+<!-- RLS PANEL -->
+<div id="rls-panel">
+  <h3>⚠ RLS 해제 SQL — Supabase › SQL Editor에서 실행</h3>
+  <div class="rls-grid">
+    <div>
+      <h4>방법 ① RLS 비활성화 (MVP 권장 · 가장 빠름)</h4>
+      <pre>alter table event      disable row level security;
+alter table thought    disable row level security;
+alter table reflection disable row level security;</pre>
+    </div>
+    <div>
+      <h4>방법 ② anon INSERT 정책 추가 (RLS 유지 시)</h4>
+      <pre>create policy "anon_insert_event"
+  on event for insert to anon with check (true);
+
+create policy "anon_insert_thought"
+  on thought for insert to anon with check (true);
+
+create policy "anon_insert_reflection"
+  on reflection for insert to anon with check (true);</pre>
+    </div>
+  </div>
+  <p>실행 후 → RUN 5 TESTS 재시도</p>
+</div>
+
+<!-- LAYOUT -->
+<div id="layout">
+
+  <!-- LEFT -->
+  <div id="left">
+    <section>
+      <div class="section-title">▸ SUPABASE CONFIG</div>
+      <label class="field-label">PROJECT URL</label>
+      <input type="text" id="supa-url" value="https://wkmpwwmdxtnqpncgdvrj.supabase.co" />
+      <label class="field-label">ANON KEY</label>
+      <input type="password" id="supa-key" value="sb_publishable_8qui7kz3hBYQqpFwhFFdeQ_KJXBNwkn" />
+    </section>
+
+    <section>
+      <div class="section-title">▸ DATA FLOW (v2.2)</div>
+      <div class="flow-card" style="border-left: 2px solid #4ade80;">
+        <div class="flow-agent" style="color:#4ade80;">RememberMe</div>
+        <div class="flow-steps">
+          <div class="step-box">
+            <div class="step-label" style="background:#14532d22;border:1px solid #166534;color:#4ade80;">thought</div>
+            <div class="step-num">STEP 1</div>
+          </div>
+          <span class="arrow">→</span>
+          <div class="step-box">
+            <div class="step-label" style="background:#312e8122;border:1px solid #3730a3;color:#818cf8;">event</div>
+            <div class="step-num">STEP 2</div>
+          </div>
+        </div>
+        <div class="flow-note">event.payload_id = thought.id</div>
+      </div>
+      <div class="flow-card" style="border-left: 2px solid #818cf8;">
+        <div class="flow-agent" style="color:#818cf8;">MyMento</div>
+        <div class="flow-steps">
+          <div class="step-box">
+            <div class="step-label" style="background:#78350f22;border:1px solid #92400e;color:#fbbf24;">reflection</div>
+            <div class="step-num">STEP 1</div>
+          </div>
+          <span class="arrow">→</span>
+          <div class="step-box">
+            <div class="step-label" style="background:#312e8122;border:1px solid #3730a3;color:#818cf8;">event</div>
+            <div class="step-num">STEP 2</div>
+          </div>
+        </div>
+        <div class="flow-note">event.payload_id = reflection.id</div>
+      </div>
+      <div class="principle-box">
+        <div class="title">v2.2 원칙</div>
+        <div>① Payload 먼저 INSERT</div>
+        <div>② Event에서 payload_id 참조</div>
+        <div class="warn">③ Event에 mood / importance 없음</div>
+        <div>④ source_app / routed_agent 분리</div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-title">▸ INTENT ROUTER</div>
+      <div id="intent-map"></div>
+    </section>
+  </div>
+
+  <!-- RIGHT -->
+  <div id="right">
+    <div id="controls">
+      <button id="run-btn" onclick="runTests(TEST_INPUTS)">▶ RUN 5 TESTS</button>
+      <div id="input-wrap">
+        <input type="text" id="custom-input" placeholder="직접 입력 후 Enter..." />
+        <button id="send-btn" onclick="runSingle()">SEND</button>
+      </div>
+      <button id="clear-btn" onclick="clearResults()">CLEAR</button>
+    </div>
+
+    <!-- SHADOW MODE BAR -->
+    <div id="shadow-bar">
+      <label id="shadow-toggle">
+        <input type="checkbox" id="shadow-checkbox" onchange="toggleShadow()" />
+        <span id="shadow-slider"></span>
+      </label>
+      <span id="shadow-label">◉ SHADOW MODE</span>
+      <span id="shadow-desc">입력 시 자동 저장 · 사용자 개입 없음 · 알림 없음</span>
+      <span id="shadow-count">0 captured</span>
+    </div>
+
+    <!-- SHADOW LOG -->
+    <div id="shadow-log"></div>
+
+    <div id="stats">
+      <div class="stat"><div class="stat-value" id="s-processed" style="color:#e2e8f0;">0</div><div class="stat-label">PROCESSED</div></div>
+      <div class="stat"><div class="stat-value" id="s-events"    style="color:#818cf8;">0</div><div class="stat-label">EVENTS</div></div>
+      <div class="stat"><div class="stat-value" id="s-thoughts"  style="color:#4ade80;">0</div><div class="stat-label">THOUGHTS</div></div>
+      <div class="stat"><div class="stat-value" id="s-reflections" style="color:#fbbf24;">0</div><div class="stat-label">REFLECTIONS</div></div>
+      <div class="stat"><div class="stat-value" id="s-errors"    style="color:#334155;">0</div><div class="stat-label">ERRORS</div></div>
+    </div>
+
+    <div id="empty-msg">SUPABASE CONFIG → RUN TESTS</div>
+    <div id="results"></div>
+    <div id="loading">⟳ 처리 중...</div>
+  </div>
+</div>
+
+<script>
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// VITA OS — EXECUTION LAYER v1.0
+// VitaCore v2.2
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const TEST_USER_ID = "vita-test-user-001";
+
+const TEST_INPUTS = [
+  "오늘 너무 힘들었다",
+  "아이디어 하나 떠올랐다",
+  "왜 계속 미루지?",
+  "나 요즘 좀 이상한 것 같아",
+  "그냥 기록",
+];
+
+const INTENT_MAP = {
+  memory:   ["메모","기록","저장","남겨","적어","그냥","생각"],
+  mentor:   ["멘토","상담","같이 생각","정리해","왜","이상한","미루"],
+  coach:    ["목표","습관","운동","루틴","계획","도전"],
+  finance:  ["돈","지출","매출","재정","얼마","비용","수입"],
+  mobility: ["경로","이동","콜","길","어디로","택시","카카오"],
+};
+
+const INTENT_COLORS = {
+  memory:"#4ade80", mentor:"#818cf8",
+  coach:"#f59e0b", finance:"#38bdf8", mobility:"#fb923c",
+};
+
+const TABLE_STYLE = {
+  thought:    { bg:"#14532d22", border:"#166534",  text:"#4ade80"  },
+  reflection: { bg:"#78350f22", border:"#92400e",  text:"#fbbf24"  },
+  event:      { bg:"#312e8122", border:"#3730a3",  text:"#818cf8"  },
+};
+
+// ── Intent map UI ─────────────────────
+const intentMap = document.getElementById("intent-map");
+for (const [intent, kws] of Object.entries(INTENT_MAP)) {
+  intentMap.innerHTML += `
+    <div class="intent-row">
+      <div class="intent-badge" style="background:${INTENT_COLORS[intent]}22;color:${INTENT_COLORS[intent]}">${intent}</div>
+      <div class="intent-kws">${kws.join(" · ")}</div>
+    </div>`;
+}
+
+// ── Status bar ────────────────────────
+let currentStatus = "idle";
+function setStatus(s) {
+  currentStatus = s;
+  const bar = document.getElementById("status-bar");
+  const colors = { done:"#4ade80", error:"#f87171", running:"#38bdf8", idle:"#64748b" };
+  const bgs    = { done:"#166534", error:"#7f1d1d", running:"#1e3a5f", idle:"#1e293b" };
+  bar.innerHTML = ["idle","running","done","error"].map(x => `
+    <div style="font-size:9px;padding:2px 8px;border-radius:3px;letter-spacing:0.06em;
+      background:${s===x ? bgs[x] : "#111"};
+      color:${s===x ? colors[x] : "#1e293b"}">${x.toUpperCase()}</div>
+  `).join("");
+}
+setStatus("idle");
+
+// ── RLS toggle ────────────────────────
+function toggleRls() {
+  const p = document.getElementById("rls-panel");
+  p.style.display = p.style.display === "block" ? "none" : "block";
+}
+
+// ── Supabase client ───────────────────
+function sanitizeUrl(url) { return url.trim().replace(/\/+$/, ""); }
+
+function createClient(rawUrl, key) {
+  const base = sanitizeUrl(rawUrl);
+  return {
+    ping: async () => {
+      try {
+        const r = await fetch(`${base}/rest/v1/`, {
+          headers: { apikey: key, Authorization: `Bearer ${key}` }
+        });
+        return { ok: true, status: r.status };
+      } catch(e) {
+        return { ok: false, status: 0, body: e.message };
+      }
+    },
+    insert: async (table, data) => {
+      let res;
+      try {
+        res = await fetch(`${base}/rest/v1/${table}`, {
+          method: "POST",
+          mode: "cors",
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify(data),
+        });
+      } catch(e) {
+        throw new Error(
+          `[네트워크 오류] ${table} insert 실패\n` +
+          `원인: ${e.message}\n` +
+          `점검: URL 형식 확인 (https://xxx.supabase.co), RLS 정책 확인`
+        );
+      }
+      if (!res.ok) {
+        let body = "";
+        try { body = await res.text(); } catch(_) {}
+        const hint =
+          res.status===401 ? "→ anon key가 올바르지 않습니다" :
+          res.status===403 ? "→ RLS 정책 문제: ⚠ RLS 해제 SQL 버튼을 눌러 실행하세요" :
+          res.status===404 ? "→ 테이블이 없거나 URL이 잘못되었습니다" : `→ HTTP ${res.status}`;
+        throw new Error(`[${table}] ${res.status} ${hint}\n${body}`);
+      }
+      return res.json();
+    }
+  };
+}
+
+// ── createEvent ───────────────────────
+async function createEvent(db, p) {
+  const event = {
+    user_id: p.userId, original_input: p.originalInput,
+    source_app: p.sourceApp, routed_agent: p.routedAgent,
+    event_type: p.eventType, payload_table: p.payloadTable,
+    payload_id: p.payloadId, summary: p.summary,
+    tags: p.tags, status: "completed",
+    created_at: new Date().toISOString(),
+  };
+  const [r] = await db.insert("event", event);
+  return r;
+}
+
+// ── classifyIntent ─────────────────────
+function classifyIntent(input) {
+  const text = input.toLowerCase();
+  const scores = {};
+  for (const [intent, kws] of Object.entries(INTENT_MAP)) {
+    scores[intent] = kws.filter(kw => text.includes(kw)).length;
+  }
+  const best = Object.entries(scores).sort((a,b) => b[1]-a[1])[0];
+  return best[1] > 0 ? best[0] : "memory";
+}
+
+// ── rememberMeAgent ───────────────────
+async function rememberMeAgent(input, db) {
+  const log = [];
+  const thought = {
+    user_id: TEST_USER_ID, content: input,
+    primary_tag: "일상", mood: "neutral", importance: 3,
+    created_at: new Date().toISOString(),
+  };
+  const [t] = await db.insert("thought", thought);
+  log.push({ table:"thought", id: t.thought_id, status:"✓" });
+
+  const ev = await createEvent(db, {
+    userId: TEST_USER_ID, originalInput: input,
+    sourceApp: "vita_os", routedAgent: "remember_me",
+    eventType: "thought_created", payloadTable: "thought",
+    payloadId: t.thought_id,
+    summary: input.slice(0,20), tags: ["메모","생각"],
+  });
+  log.push({ table:"event", id: ev.event_id, status:"✓" });
+
+  return {
+    agent: "RememberMe", intent: "memory",
+    response: `기록했습니다: "${input.slice(0,30)}${input.length>30?"…":""}"`,
+    log,
+  };
+}
+
+// ── myMentoAgent ──────────────────────
+const QUESTIONS = [
+  i => `"${i.slice(0,15)}..." — 이 감정이 언제부터 시작됐나요?`,
+  () => "지금 그 상황에서 가장 바꾸고 싶은 것 하나는 무엇인가요?",
+  () => "그게 반복된다면, 어떤 패턴이 있다고 느끼나요?",
+  () => "지금 이 생각을 가장 잘 이해해줄 사람은 누구일까요?",
+  () => "지금 당신에게 필요한 것이 '해결'인가요, '공감'인가요?",
+];
+
+async function myMentoAgent(input, db) {
+  const log = [];
+  const question = QUESTIONS[input.length % 5](input);
+  const reflection = {
+    user_id: TEST_USER_ID, linked_thought_id: null,
+    session_type: "manual", question,
+    created_at: new Date().toISOString(),
+  };
+  const [r] = await db.insert("reflection", reflection);
+  log.push({ table:"reflection", id: r.reflection_id, status:"✓" });
+
+  const ev = await createEvent(db, {
+    userId: TEST_USER_ID, originalInput: input,
+    sourceApp: "vita_os", routedAgent: "my_mento",
+    eventType: "reflection_created", payloadTable: "reflection",
+    payloadId: r.reflection_id,
+    summary: input.slice(0,20), tags: ["멘토","질문"],
+  });
+  log.push({ table:"event", id: ev.event_id, status:"✓" });
+
+  return { agent:"MyMento", intent:"mentor", response: question, log };
+}
+
+// ── route ─────────────────────────────
+async function route(input, db) {
+  const intent = classifyIntent(input);
+  if (intent === "mentor") return myMentoAgent(input, db);
+  return rememberMeAgent(input, db);
+}
+
+// ── UI helpers ────────────────────────
+let allResults = [];
+
+function updateStats() {
+  const r = allResults;
+  const ev = r.reduce((a,x) => a+(x.log?.filter(l=>l.table==="event").length||0), 0);
+  const th = r.reduce((a,x) => a+(x.log?.filter(l=>l.table==="thought").length||0), 0);
+  const rf = r.reduce((a,x) => a+(x.log?.filter(l=>l.table==="reflection").length||0), 0);
+  const er = r.filter(x=>x.error).length;
+  document.getElementById("s-processed").textContent = r.length;
+  document.getElementById("s-events").textContent    = ev;
+  document.getElementById("s-thoughts").textContent  = th;
+  document.getElementById("s-reflections").textContent = rf;
+  const eEl = document.getElementById("s-errors");
+  eEl.textContent = er;
+  eEl.style.color = er > 0 ? "#f87171" : "#334155";
+  document.getElementById("stats").style.display = "flex";
+  document.getElementById("clear-btn").style.display = "inline-block";
+}
+
+function renderCard(r, i) {
+  const intentColor = INTENT_COLORS[r.intent] || "#4ade80";
+  const isError = !!r.error;
+  const logHtml = (r.log||[]).map((l, li) => {
+    const ts = TABLE_STYLE[l.table] || TABLE_STYLE.event;
+    return `
+      <div class="log-item">
+        ${li>0 ? '<span class="log-arrow">→</span>' : ""}
+        <div class="log-badge" style="background:${ts.bg};border:1px solid ${ts.border};color:${ts.text}">
+          ${l.status} ${l.table}
+          ${l.id ? `<span style="color:${ts.border};margin-left:4px;font-size:8px">${l.id.slice(0,8)}</span>` : ""}
+          ${l.table==="event" ? '<span style="color:#3730a3;margin-left:4px;font-size:7px">payload_id↗</span>' : ""}
+        </div>
+      </div>`;
+  }).join("");
+
+  return `
+    <div class="result-card${isError?" error":""}"
+      style="border-left:3px solid ${isError?"#f87171":intentColor}">
+      <div class="card-header">
+        <span class="card-num">#${String(i+1).padStart(2,"0")}</span>
+        <span class="badge" style="background:${intentColor}22;color:${intentColor}">${r.intent||"—"}</span>
+        <span class="badge badge-agent">${r.agent||"—"}</span>
+        <span class="card-input">"${r.input}"</span>
+      </div>
+      ${isError
+        ? `<div class="card-error">✗ ${r.error}</div>`
+        : `<div class="card-response">${r.response}</div>
+           <div class="db-log">${logHtml}</div>`
+      }
+    </div>`;
+}
+
+function refreshResults() {
+  const el = document.getElementById("results");
+  el.innerHTML = allResults.map((r,i) => renderCard(r,i)).join("");
+  updateStats();
+  document.getElementById("empty-msg").style.display = "none";
+}
+
+function clearResults() {
+  allResults = [];
+  document.getElementById("results").innerHTML = "";
+  document.getElementById("stats").style.display = "none";
+  document.getElementById("clear-btn").style.display = "none";
+  document.getElementById("empty-msg").style.display = "block";
+  setStatus("idle");
+}
+
+// ── main run ──────────────────────────
+async function runTests(inputs) {
+  const url = document.getElementById("supa-url").value.trim();
+  const key = document.getElementById("supa-key").value.trim();
+  if (!url || !key) {
+    allResults = [{ input:"", intent:"—", agent:"—", log:[], error:"Supabase URL과 API Key를 입력해 주세요." }];
+    refreshResults(); setStatus("error"); return;
+  }
+
+  document.getElementById("run-btn").disabled = true;
+  setStatus("running");
+  document.getElementById("loading").style.display = "block";
+
+  const db = createClient(url, key);
+
+  // ping
+  const ping = await db.ping();
+  if (!ping.ok && ping.status === 0) {
+    allResults = [{ input:"", intent:"—", agent:"—", log:[], error:
+      `연결 실패 (네트워크 오류)\n• URL: ${url}\n• 형식: https://xxxxxxxxxxxx.supabase.co\n• 끝에 슬래시(/) 없어야 합니다\n상세: ${ping.body}` }];
+    refreshResults(); setStatus("error");
+    document.getElementById("run-btn").disabled = false;
+    document.getElementById("loading").style.display = "none";
+    return;
+  }
+
+  allResults = [];
+  for (const input of inputs) {
+    const intent = classifyIntent(input);
+    try {
+      const result = await route(input, db);
+      if (shadowMode) {
+        // Shadow Mode: 화면 표시 없이 shadow 로그에만 기록
+        shadowCount++;
+        const time = new Date().toLocaleTimeString("ko-KR", { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+        const tables = result.log.map(l => l.table).join("+");
+        shadowEntries.unshift({ time, intent, input, tables, ok: true });
+        updateShadowUI();
+      } else {
+        allResults.push({ input, intent, ...result, error: null });
+      }
+    } catch(e) {
+      if (shadowMode) {
+        const time = new Date().toLocaleTimeString("ko-KR", { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+        shadowEntries.unshift({ time, intent, input, tables: "error", ok: false });
+        updateShadowUI();
+      } else {
+        allResults.push({ input, intent, agent:"—", response:"", log:[], error: e.message });
+      }
+    }
+    if (!shadowMode) refreshResults();
+    await new Promise(r => setTimeout(r, 220));
+  }
+
+  document.getElementById("run-btn").disabled = false;
+  document.getElementById("loading").style.display = "none";
+  setStatus(allResults.some(r=>r.error) ? "error" : "done");
+}
+
+function runSingle() {
+  const v = document.getElementById("custom-input").value.trim();
+  if (v) {
+    // Shadow Mode ON → 사일런트 저장, 응답 없음
+    if (shadowMode) {
+      shadowCapture(v);
+      document.getElementById("custom-input").value = "";
+    } else {
+      runTests([v]);
+    }
+  }
+}
+
+document.getElementById("custom-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") runSingle();
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// SHADOW MODE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+let shadowMode    = false;
+let shadowCount   = 0;
+let shadowEntries = [];
+
+function toggleShadow() {
+  shadowMode = document.getElementById("shadow-checkbox").checked;
+  const bar = document.getElementById("shadow-bar");
+  const log = document.getElementById("shadow-log");
+  bar.style.display = "flex";
+
+  if (shadowMode) {
+    // Shadow Mode ON: RUN 버튼 유지, 응답만 숨김
+    document.getElementById("run-btn").style.opacity   = "1";
+    document.getElementById("run-btn").style.pointerEvents = "auto";
+    document.getElementById("custom-input").placeholder = "◉ Shadow Mode — 입력 후 Enter (저장만 됩니다)";
+    document.getElementById("send-btn").textContent = "◉ 저장";
+    log.style.display = shadowEntries.length > 0 ? "flex" : "none";
+  } else {
+    // Shadow Mode OFF
+    document.getElementById("run-btn").style.opacity   = "1";
+    document.getElementById("run-btn").style.pointerEvents = "auto";
+    document.getElementById("custom-input").placeholder = "직접 입력 후 Enter...";
+    document.getElementById("send-btn").textContent = "SEND";
+    log.style.display = shadowEntries.length > 0 ? "flex" : "none";
+  }
+}
+
+async function shadowCapture(input) {
+  const url = document.getElementById("supa-url").value.trim();
+  const key = document.getElementById("supa-key").value.trim();
+  if (!url || !key) return; // 설정 없으면 무시
+
+  const intent  = classifyIntent(input);
+  const time    = new Date().toLocaleTimeString("ko-KR", { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+  const db      = createClient(url, key);
+
+  let tables = "";
+  let ok     = false;
+
+  try {
+    // Router / Agent 실행 — 사용자에게 아무것도 표시하지 않음
+    const result = await route(input, db);
+    tables = result.log.map(l => l.table).join("+");
+    ok = true;
+    shadowCount++;
+  } catch(e) {
+    tables = "error";
+    ok = false;
+  }
+
+  // 내부 로그에만 기록
+  shadowEntries.unshift({ time, intent, input, tables, ok });
+  updateShadowUI();
+}
+
+function updateShadowUI() {
+  // 카운터 갱신
+  document.getElementById("shadow-count").textContent = `${shadowCount} captured`;
+
+  // 로그 렌더링
+  const log = document.getElementById("shadow-log");
+  log.style.display = "flex";
+  log.innerHTML = shadowEntries.map(e => `
+    <div class="shadow-entry ${e.ok ? "s-ok" : "s-err"}">
+      <span class="s-time">${e.time}</span>
+      <span class="s-intent" style="background:${INTENT_COLORS[e.intent]||"#4ade80"}22;color:${INTENT_COLORS[e.intent]||"#4ade80"}">${e.intent}</span>
+      <span class="s-input">${e.input.length > 30 ? e.input.slice(0,30)+"…" : e.input}</span>
+      <span class="s-tables">${e.ok ? "✓ "+e.tables : "✗ "+e.tables}</span>
+    </div>
+  `).join("");
+}
+
+// Shadow Mode 버튼 초기 노출
+document.getElementById("shadow-bar").style.display = "flex";
+</script>
+</body>
+</html>
